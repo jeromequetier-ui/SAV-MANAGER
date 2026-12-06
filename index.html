@@ -2004,7 +2004,11 @@ async function _artRdvSave(remove){
   try{
     if(remove){
       if(s.rdv_planning_id){try{await db('DELETE','planning','',`?id=eq.${s.rdv_planning_id}`);}catch(_){}planningList=planningList.filter(p=>p.id!==s.rdv_planning_id);}
-      await _artPatch(r.k,r.id,{rdv_date:null,rdv_moment:null,rdv_par:null,rdv_planning_id:null});
+      const back={rdv_date:null,rdv_moment:null,rdv_par:null,rdv_planning_id:null};
+      // Plus de date → le statut « Planifié » n'a plus lieu d'être (sauf si le bureau a sa propre date au planning)
+      const autre=planningList.some(p=>(r.k==='sav'?p.sav_id===s.id:false)&&p.statut!=='fait');
+      if(s.statut==='planifie'&&!autre)back.statut=r.k==='sav'?(s.date_mail?'attente_intervention':'nouveau'):(s.date_envoi?'en_cours':'nouveau');
+      await _artPatch(r.k,r.id,back);
       toast('RDV supprimé');return;
     }
     const pl={titre:s.titre||(r.k==='sav'?'SAV':'Tâche'),date:r.date,heure:r.m==='matin'?'08:00':'13:30',heure_fin:r.m==='matin'?'12:00':'17:30',
@@ -7591,6 +7595,7 @@ function toggleSavStatutMenu(menuId,event){
       if(topPos+menuH>window.innerHeight-10){topPos=window.innerHeight-menuH-10;}
       menu.style.top=topPos+'px';
     }
+    {const mw=menu.offsetWidth||220;const l=Math.max(8,Math.min(rect.right-mw,window.innerWidth-mw-8));menu.style.left=l+'px';menu.style.right='auto';}
     menu.style.visibility='visible';
   }
 }
@@ -8318,6 +8323,7 @@ function toggleSuiviStatutMenu(menuId,event){
     const spaceBelow=window.innerHeight-rect.bottom;
     if(spaceBelow<menuH+10&&rect.top>menuH)menu.style.top=(rect.top-menuH-4)+'px';
     else menu.style.top=Math.min(rect.bottom+4,window.innerHeight-menuH-10)+'px';
+    {const mw=menu.offsetWidth||220;const l=Math.max(8,Math.min(rect.right-mw,window.innerWidth-mw-8));menu.style.left=l+'px';menu.style.right='auto';}
     menu.style.visibility='visible';
   }
 }
