@@ -970,6 +970,14 @@ body.art2 #bottom-nav{display:flex!important;position:fixed;left:0;right:0;botto
 .ph-th{position:relative;border:none;padding:0;border-radius:10px;overflow:hidden;background:var(--bg);cursor:zoom-in;flex-shrink:0;width:64px;height:64px;}
 .ph-th img{width:100%;height:100%;object-fit:cover;display:block;}
 .ph-th.ed{cursor:default;}
+.ph-del-w{position:relative;flex-shrink:0;}
+.ph-del-w .ph-x{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:none;background:rgba(0,0,0,.62);color:#fff;font-size:11px;line-height:22px;padding:0;cursor:pointer;z-index:1;}
+.ph-del-w .ph-ask{display:none;position:absolute;inset:0;border-radius:10px;background:rgba(28,28,30,.8);flex-direction:column;justify-content:center;gap:6px;padding:6px;z-index:2;}
+.ph-del-w .ph-ask span{color:#fff;font-weight:700;font-size:10px;line-height:1.1;text-align:center;white-space:nowrap;letter-spacing:-.2px;}
+.ph-del-w .ph-ask div{display:flex;gap:4px;height:26px;}
+.ph-del-w.ask .ph-ask{display:flex;}.ph-del-w.ask .ph-x{display:none;}
+.ph-del-w .ph-ask button{flex:1;border:none;border-radius:7px;font-weight:700;font-size:12px;font-family:inherit;cursor:pointer;padding:0;}
+.ph-del-w .ph-ask .ok{background:#FF3B30;color:#fff;}.ph-del-w .ph-ask .no{background:rgba(255,255,255,.9);color:#1C1C1E;}
 .ph-th.ed button{position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;border:none;background:rgba(0,0,0,.6);color:#fff;font-size:10px;cursor:pointer;padding:0;}
 .ph-add{width:64px;height:64px;border-radius:10px;border:2px dashed var(--grey2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--grey);font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;box-sizing:border-box;}
 .ph-add svg{width:20px;height:20px;}
@@ -994,6 +1002,13 @@ body.art2 #bottom-nav{display:flex!important;position:fixed;left:0;right:0;botto
 #ph-view .pv-dots{display:flex;justify-content:center;gap:6px;padding:10px 0 calc(16px + env(safe-area-inset-bottom));}
 #ph-view .pv-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.35);}
 #ph-view .pv-dots i.on{background:#fff;}
+#ph-view .pv-top .pv-del{background:rgba(255,59,48,.85);}
+#ph-view .pv-ask{position:absolute;left:50%;bottom:calc(60px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(340px,calc(100% - 32px));background:#fff;border-radius:18px;padding:16px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35);z-index:2;}
+#ph-view .pv-ask b{display:block;font-size:16px;color:#1C1C1E;}
+#ph-view .pv-ask span{display:block;font-size:13px;color:#8A8A8E;margin:4px 0 12px;}
+#ph-view .pv-ask div{display:flex;gap:8px;}
+#ph-view .pv-ask button{flex:1;height:44px;border:none;border-radius:12px;background:#F2F3F5;color:#1C1C1E;font-weight:600;font-size:15px;font-family:inherit;cursor:pointer;}
+#ph-view .pv-ask button.dl{background:#FF3B30;color:#fff;}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -7361,12 +7376,16 @@ function renderOneSav(s,client){
     +'━━━━━━━━━━━━━━━━━━━━%0A'
     +'Intervention à réaliser :%0A'
     +encodeURIComponent(s.titre)+(_savLignes(s).some(x=>!x.done)?'%0A'+encodeURIComponent(_savLignes(s).filter(x=>!x.done).map(x=>'- '+x.txt).join('\n')):'')+'%0A'
-    +'━━━━━━━━━━━━━━━━━━━━%0A%0AMerci de confirmer votre disponibilité.%0A%0ACordialement';
+    +'━━━━━━━━━━━━━━━━━━━━%0A'
+    +(_phLinks(s).length?'%0APhotos :%0A'+_phLinks(s).map(encodeURIComponent).join('%0A')+'%0A':'')
+    +'%0AMerci de confirmer votre disponibilité.%0A%0ACordialement';
   const mailHref=artisan?.email?'mailto:'+artisan.email+'?cc='+cc+'&subject='+encodeURIComponent('Intervention SAV : '+s.titre)+'&body='+body:'';
   const relanceBody='Bonjour,%0A%0ANous revenons vers vous concernant le SAV ci-dessous, sans réponse depuis '+jMail+' jours.%0A%0A'+body;
   const relanceHref=artisan?.email?'mailto:'+artisan.email+'?cc='+cc+'&subject='+encodeURIComponent('RELANCE - '+s.titre)+'&body='+relanceBody:'';
   // SMS relance
-  const smsBody=encodeURIComponent('Bonjour, relance SAV '+(client?.nom||'')+' : '+s.titre+'. Merci de nous recontacter.');
+  const smsBody=encodeURIComponent('Bonjour, relance SAV '+(client?.nom||'')+' : '+s.titre+'. Merci de nous recontacter.'+(_phLinks(s).length?'\nPhotos :\n'+_phLinks(s).join('\n'):''));
+  window._phShareTxt=window._phShareTxt||{};
+  try{window._phShareTxt['sav|'+s.id]=decodeURIComponent(body);}catch(_){window._phShareTxt['sav|'+s.id]=s.titre||'';}
   const smsHref=artisan?.tel?'sms:'+artisan.tel+'?&body='+smsBody:'';
 
   // Vue à plat (interne/fournisseur ou tri jours) → afficher le nom du client dans le header
@@ -7435,6 +7454,7 @@ function renderOneSav(s,client){
         html+='<a class="ds-act main" href="'+relanceHref+'" onclick="event.stopPropagation()">Relancer par mail</a>';
       }
       if(artisan.tel)html+='<a class="ds-act main" href="'+smsHref+'" onclick="event.stopPropagation()">Relancer par SMS</a>';
+      html+=_phShareBtn('sav',s);
     } else {
       if(s.statut!=='planifie'&&s.statut!=='resolu'){
         html+='<button class="ds-act main" data-sid="'+sid+'" onclick="event.stopPropagation();planifierSav(this.dataset.sid)">Planifier</button>';
@@ -8026,6 +8046,7 @@ function _suiviRow(s,flat){
     (s.titre||''),
     _suiviLignes(s).filter(x=>!x.done).map(x=>'- '+x.txt).join('\r\n'),
     '',
+    ...(_phLinks(s).length?['Photos :',..._phLinks(s),'']:[]),
     'Merci d\'intervenir dans les meilleurs délais.',
     '',
     'Cordialement,',
@@ -8046,7 +8067,9 @@ function _suiviRow(s,flat){
     smsLines.push('Detail :','');
     detLines.forEach(l=>smsLines.push('* '+l));
   }
+  if(_phLinks(s).length)smsLines.push('','Photos :',..._phLinks(s));
   smsLines.push('','Merci, tres bonne journee.');
+  window._phShareTxt=window._phShareTxt||{};window._phShareTxt['suivi|'+s.id]=mailBodyTxt.replace(/\r\n/g,'\n');
   const smsBody=_sansAccents(smsLines.join('\n'));
   const smsHref=artisan?.tel?'sms:'+artisan.tel.replace(/\s/g,'')+'?&body='+encodeURIComponent(smsBody):'';
 
@@ -8091,6 +8114,7 @@ function _suiviRow(s,flat){
   } else {
     if(mailHref)html+='<a class="ds-act main" href="'+mailHref+'" data-sid="'+s.id+'" onclick="return _suiviEnvoi(event,this)">Envoyer un mail</a>';
     if(smsHref)html+='<a class="ds-act main" href="'+smsHref+'" data-sid="'+s.id+'" onclick="return _suiviEnvoi(event,this)">Envoyer un SMS</a>';
+    html+=_phShareBtn('suivi',s);
   }
   html+='<button class="ds-act" data-sid="'+s.id+'" onclick="event.stopPropagation();openEditSuivi(this.dataset.sid)">Modifier</button>';
   html+='<button class="ds-act" data-menu="sumenu-'+s.id+'" onclick="event.stopPropagation();toggleSuiviStatutMenu(this.dataset.menu,event)">Statut ▾</button>';
@@ -8473,6 +8497,7 @@ async function _suiviFormSave(){
       if(created&&created.id)suivisList.unshift(created);
       else suivisList.unshift({...data,id:Date.now().toString(),created_at:new Date().toISOString()});
     }
+    (e.phDel||[]).filter(u=>!(d.photos||[]).includes(u)).forEach(_phStorageDel);
     window._suiviEdit=null;
     toast(e.mode==='edit'?'Suivi modifié':'Tâche ajoutée','#2FB866');
     _suiviRerenderKeepScroll();
@@ -9254,23 +9279,31 @@ function _phList(s){
 function _phColErr(e){return /PGRST204|photos|column/i.test(e&&e.message||'');}
 const PH_SQL="alter table sav add column if not exists photos jsonb default '[]'::jsonb;\nalter table suivis add column if not exists photos jsonb default '[]'::jsonb;";
 // Visionneuse plein écran (balayage + flèches)
-function _phView(urls,i){
+function _phView(urls,i,del){
   if(typeof urls==='string'){try{urls=JSON.parse(decodeURIComponent(urls));}catch(_){urls=[urls];}}
   let k=i||0;let o=document.getElementById('ph-view');if(o)o.remove();
   o=document.createElement('div');o.id='ph-view';document.body.appendChild(o);
-  const draw=()=>{o.innerHTML='<div class="pv-top"><button onclick="document.getElementById(\'ph-view\').remove()">✕</button><span>'+(k+1)+' / '+urls.length+'</span><a href="'+urls[k]+'" target="_blank" title="Ouvrir l\'original">↗</a></div>'
+  const draw=()=>{o.innerHTML='<div class="pv-top"><button onclick="document.getElementById(\'ph-view\').remove()">✕</button><span>'+(k+1)+' / '+urls.length+'</span>'+(del?'<button class="pv-del" onclick="window._pvAsk()" aria-label="Supprimer la photo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg></button>':'<i style="width:38px"></i>')+'</div>'
     +'<div class="pv-img"><img src="'+urls[k]+'" alt=""/></div>'
+    +(ask?'<div class="pv-ask"><b>Supprimer cette photo ?</b><span>L\'artisan ne la verra plus.</span><div><button onclick="window._pvAsk(0)">Annuler</button><button class="dl" onclick="window._pvDel()">Supprimer</button></div></div>':'')
     +(urls.length>1?'<button class="pv-nav l" onclick="event.stopPropagation();window._pvGo(-1)">‹</button><button class="pv-nav r" onclick="event.stopPropagation();window._pvGo(1)">›</button>'
       +'<div class="pv-dots">'+urls.map((_,j)=>'<i class="'+(j===k?'on':'')+'"></i>').join('')+'</div>':'');};
-  window._pvGo=d=>{k=(k+d+urls.length)%urls.length;draw();};
+  let ask=false;
+  window._pvGo=d=>{ask=false;k=(k+d+urls.length)%urls.length;draw();};
+  window._pvAsk=v=>{ask=v!==0;draw();};
+  window._pvDel=async()=>{
+    if(!del)return;const [dk,id]=String(del).split('|');
+    const left=await _phDelete(dk,id,urls[k]);if(left==null){ask=false;draw();return;}
+    urls=left;ask=false;if(!urls.length){o.remove();return;}k=Math.min(k,urls.length-1);draw();
+  };
   let sx=null;o.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;},{passive:true});
   o.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50&&urls.length>1)window._pvGo(dx<0?1:-1);});
-  const key=e=>{if(!document.getElementById('ph-view')){removeEventListener('keydown',key);return;}if(e.key==='Escape')o.remove();if(e.key==='ArrowRight')window._pvGo(1);if(e.key==='ArrowLeft')window._pvGo(-1);};
+  const key=e=>{if(!document.getElementById('ph-view')){removeEventListener('keydown',key);return;}if(e.key==='Escape'){if(ask){ask=false;draw();}else o.remove();}if(e.key==='ArrowRight')window._pvGo(1);if(e.key==='ArrowLeft')window._pvGo(-1);};
   addEventListener('keydown',key);draw();
 }
-function _phThumbs(urls,size,cls){
+function _phThumbs(urls,size,cls,del){
   const enc=encodeURIComponent(JSON.stringify(urls));
-  return urls.map((u,j)=>'<button type="button" class="ph-th '+(cls||'')+'" style="width:'+size+'px;height:'+size+'px" data-u="'+enc+'" data-i="'+j+'" onclick="event.stopPropagation();_phView(this.dataset.u,+this.dataset.i)"><img src="'+_esc(u)+'" loading="lazy" alt=""/></button>').join('');
+  return urls.map((u,j)=>'<button type="button" class="ph-th '+(cls||'')+'" style="width:'+size+'px;height:'+size+'px" data-u="'+enc+'" data-i="'+j+'"'+(del?' data-d="'+_esc(del)+'"':'')+' onclick="event.stopPropagation();_phView(this.dataset.u,+this.dataset.i,this.dataset.d)"><img src="'+_esc(u)+'" loading="lazy" alt=""/></button>').join('');
 }
 // Envoi de fichiers choisis : réduits puis déposés dans l'espace « photos »
 async function _phUploadFiles(files,prefix,room){
@@ -9306,15 +9339,74 @@ async function _phFormPick(k,inp){
   catch(err){toast('⚠ '+err.message,'#FF3B30');}
   e.phBusy=false;_phFormRefresh(k);
 }
+// ── Envoi des photos à l'artisan
+function _phLinks(s){return _phList(s).filter(u=>/^https?:/.test(u));}
+function _phCanShare(){
+  try{return !!(navigator.share&&navigator.canShare&&navigator.canShare({files:[new File([''],'p.jpg',{type:'image/jpeg'})]}));}catch(_){return false;}
+}
+window._phCache=window._phCache||{};
+function _phPrefetch(urls){
+  (urls||[]).forEach(u=>{if(window._phCache[u])return;
+    window._phCache[u]=(u.startsWith('data:')?fetch(u):fetch(u,{mode:'cors'})).then(r=>r.blob()).then(b=>new File([b],'photo-'+(Object.keys(window._phCache).indexOf(u)+1)+'.jpg',{type:b.type||'image/jpeg'})).catch(()=>{delete window._phCache[u];return null;});});
+}
+function _phShareBtn(k,s){
+  const ph=_phList(s);if(!ph.length||!_phCanShare())return '';
+  setTimeout(()=>_phPrefetch(ph),50);
+  return '<button class="ds-act main ph-share" data-k="'+k+'" data-id="'+_esc(String(s.id))+'" onclick="event.stopPropagation();_phShare(this.dataset.k,this.dataset.id,this)">📷 Envoyer avec photos</button>';
+}
+async function _phShare(k,id,btn){
+  const list=k==='sav'?savList:suivisList;const s=list.find(x=>String(x.id)===String(id));if(!s)return;
+  const ph=_phList(s);_phPrefetch(ph);
+  const files=(await Promise.all(ph.map(u=>window._phCache[u]))).filter(Boolean);
+  const text=((window._phShareTxt||{})[k+'|'+id]||s.titre||'').replace(/\n?Photos :\n(?:https?:\S+\n?)+/,'\n');
+  if(!files.length){toast('Photos pas encore chargées, réessaie dans 2 secondes','#FB9B0C');return;}
+  try{
+    await navigator.share({files,text,title:s.titre||'MA 17 SUD'});
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+    // iPhone : le délai de chargement peut bloquer le partage → les photos sont prêtes, on relance
+    toast('Touche encore une fois « Envoyer avec photos »','#FB9B0C');return;
+  }
+  // Envoyé : même mise à jour de statut que le mail / SMS
+  try{
+    if(k==='suivi'){
+      const patch={date_envoi:new Date().toISOString()};if(s.statut==='nouveau'||s.statut==='planifie')patch.statut='en_cours';
+      await db('PATCH','suivis',patch,`?id=eq.${s.id}`);suivisList=suivisList.map(x=>x.id===s.id?{...x,...patch}:x);_suiviRerenderKeepScroll();
+    }else if(s.statut==='nouveau'){
+      const now=today();await db('PATCH','sav',{statut:'attente_intervention',date_mail:now,updated_at:new Date().toISOString()},`?id=eq.${s.id}`);
+      savList=savList.map(x=>x.id===s.id?{...x,statut:'attente_intervention',date_mail:now}:x);updateUI();_savRerender();
+    }
+    toast('📷 Photos envoyées','#2FB866');
+  }catch(e){toast('⚠ Envoi non enregistré : '+e.message,'#FF3B30');}
+}
+// Supprime une de nos photos (bureau) : retirée de la fiche puis du stockage
+async function _phDelete(k,id,url){
+  const list=k==='sav'?savList:suivisList;const s=list.find(x=>String(x.id)===String(id));if(!s)return null;
+  const urls=_phList(s).filter(u=>u!==url);
+  try{
+    await db('PATCH',k==='sav'?'sav':'suivis',{photos:urls},`?id=eq.${s.id}`);
+  }catch(err){toast('⚠ '+err.message,'#FF3B30');return null;}
+  if(k==='sav')savList=savList.map(x=>x.id===s.id?{...x,photos:urls}:x);else suivisList=suivisList.map(x=>x.id===s.id?{...x,photos:urls}:x);
+  _phStorageDel(url);
+  toast('Photo supprimée','#2FB866');
+  if(k==='sav')_savRerender();else _suiviRerenderKeepScroll();
+  return urls;
+}
+function _phStorageDel(url){
+  if(DEMO_MODE||!url)return;const m=String(url).split('/storage/v1/object/public/photos/')[1];if(!m)return;
+  fetch(SUPA_URL+'/storage/v1/object/photos',{method:'DELETE',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({prefixes:[decodeURIComponent(m)]})}).catch(()=>{});
+}
 function _phFormDel(k,j){
   const e=k==='sav'?window._savEdit:window._suiviEdit;if(!e)return;
-  e.draft.photos.splice(j,1);e.phChanged=true;_phFormRefresh(k);
+  const u=e.draft.photos.splice(j,1)[0];e.phChanged=true;(e.phDel=e.phDel||[]).push(u);_phFormRefresh(k);
 }
 // ── Dans la bulle ouverte (bureau)
 function _ourPhotosHtml(k,s){
   const ph=_phList(s);
   if(!ph.length&&s.statut==='resolu')return '';
-  let h='<div class="ph-ours" onclick="event.stopPropagation()"><div class="ph-t">📷 Nos photos'+(ph.length?'':' <span>pour montrer le problème à l\'artisan</span>')+'</div><div class="ph-row">'+_phThumbs(ph,72);
+  let h='<div class="ph-ours" onclick="event.stopPropagation()"><div class="ph-t">📷 Nos photos'+(ph.length?'':' <span>pour montrer le problème à l\'artisan</span>')+'</div><div class="ph-row">'+ph.map((u,j)=>'<div class="ph-del-w" data-j="'+j+'">'+_phThumbs([u],72).replace('data-u="'+encodeURIComponent(JSON.stringify([u]))+'" data-i="0"','data-u="'+encodeURIComponent(JSON.stringify(ph))+'" data-i="'+j+'" data-d="'+_esc(k+'|'+s.id)+'"')
+      +'<button type="button" class="ph-x" aria-label="Supprimer la photo" onclick="event.stopPropagation();this.parentNode.classList.add(\'ask\')">✕</button>'
+      +'<div class="ph-ask"><span>Supprimer&nbsp;?</span><div><button type="button" class="ok" data-k="'+k+'" data-id="'+_esc(String(s.id))+'" data-u="'+_esc(u)+'" onclick="event.stopPropagation();this.disabled=true;_phDelete(this.dataset.k,this.dataset.id,this.dataset.u)">Oui</button><button type="button" class="no" onclick="event.stopPropagation();this.closest(\'.ph-del-w\').classList.remove(\'ask\')">Non</button></div></div></div>').join('');
   if(ph.length<PH_MAX)h+='<label class="ph-add" style="width:72px;height:72px" id="ph-add-'+s.id+'"><input type="file" accept="image/*" multiple hidden data-k="'+k+'" data-id="'+s.id+'" onchange="_phAddDirect(this.dataset.k,this.dataset.id,this)"/><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Ajouter</span></label>';
   return h+'</div></div>';
 }
@@ -9462,6 +9554,7 @@ async function _savFormSave(){
       }
     }
     if(typeof voiceRecognition!=='undefined'&&voiceRecognition){try{voiceRecognition.stop();}catch(_){}}
+    (e.phDel||[]).filter(u=>!(d.photos||[]).includes(u)).forEach(_phStorageDel);
     window._savEdit=null;
     updateUI();_savHeaderSync();_savRerender();
     toast(e.mode==='edit'?'SAV modifié':'SAV ajouté','#2FB866');
