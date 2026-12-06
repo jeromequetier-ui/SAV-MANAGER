@@ -933,6 +933,20 @@ body.art2 #bottom-nav{display:flex!important;position:fixed;left:0;right:0;botto
 #art-toast{position:fixed;left:14px;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;z-index:9100;background:#1C1C1E;color:#fff;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);}
 #art-toast b{flex:1;font-weight:600;}
 #art-toast button{border:none;background:none;font-family:inherit;color:#5AD8E6;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap;}
+
+#art-sheet .ph-row{display:flex;gap:10px;align-items:center;}
+#art-sheet .ph-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:96px;height:96px;border-radius:14px;border:2px dashed var(--grey2);color:var(--grey);font-size:12px;font-weight:600;cursor:pointer;text-align:center;flex-shrink:0;}
+#art-sheet .ph-add svg{width:26px;height:26px;}
+#art-sheet .ph-prev{position:relative;width:96px;height:96px;}
+#art-sheet .ph-prev img{width:96px;height:96px;object-fit:cover;border-radius:14px;}
+#art-sheet .ph-prev button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:#1C1C1E;color:#fff;font-size:11px;cursor:pointer;}
+#art-sheet .ph-hint{font-size:12px;color:var(--grey);margin-top:6px;}
+.art-cta.ok{background:var(--ok);color:#fff;}
+.art-cta:disabled{opacity:.6;}
+.done-line img{width:34px;height:34px;border-radius:8px;object-fit:cover;flex-shrink:0;}
+.art-proof{display:flex;gap:12px;align-items:flex-start;background:var(--ok-soft,#E3F7EC);border-radius:12px;padding:10px;margin:8px 0;}
+.art-proof img{width:120px;height:120px;object-fit:cover;border-radius:10px;display:block;}
+.art-proof .nt{font-size:14px;color:var(--ink);line-height:1.45;padding-top:2px;}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -1789,7 +1803,7 @@ function _artJob(o){
   if(o.desc)h+='<div class="d">'+_artE(o.desc).replace(/\n/g,'<br>')+'</div>';
   const cr=_artFmtD(o.created);if(cr)h+='<div class="cr">Créé le '+cr.replace(/^\S+\s/,'')+'</div>';
   if(s.artisan_fait){
-    h+='<div class="done-line">⏳ Signalé fait · en attente de validation<button data-k="'+k+'" data-id="'+s.id+'" onclick="_artUndo(this.dataset.k,this.dataset.id)">Annuler</button></div>';
+    h+='<div class="done-line">'+(s.artisan_photo?'<img src="'+_artE(s.artisan_photo)+'"/>':'')+'⏳ Signalé fait · en attente de validation<button data-k="'+k+'" data-id="'+s.id+'" onclick="_artUndo(this.dataset.k,this.dataset.id)">Annuler</button></div>';
     return h+'</div>';
   }
   if(s.artisan_bloque)h+='<div class="blk-line">⛔ '+_artE(s.artisan_bloque)+'</div>';
@@ -1819,12 +1833,72 @@ async function _artPatch(k,id,patch){
     return false;
   }
 }
-async function _artDone(k,id){
-  if(await _artPatch(k,id,{artisan_fait:true,artisan_fait_date:new Date().toISOString()}))
-    _artToast('Signalé à MA 17 SUD ✓','Annuler',()=>_artUndo(k,id));
-  const o=_artFind(k,id);if(o&&o.artisan_bloque)_artPatch(k,id,{artisan_bloque:null,artisan_bloque_date:null});
+function _artDone(k,id){
+  const s=_artFind(k,id);
+  window._artF={k,id,blob:null,url:''};
+  _artSheet('<div class="st1">C\'est fait 👍</div><div class="st2">'+_artE(s?.titre||'')+'</div>'
+    +'<div class="ph-row"><label class="ph-add" id="art-ph-add"><input type="file" accept="image/*" onchange="_artPhotoPick(this)" hidden/>'
+      +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Ajouter une photo</span></label>'
+      +'<div class="ph-prev" id="art-ph-prev" hidden></div></div>'
+    +'<div class="ph-hint">Une photo du travail terminé (facultatif)</div>'
+    +'<textarea id="art-done-note" class="art-note" rows="2" placeholder="Un mot pour le bureau (facultatif)"></textarea>'
+    +'<button class="art-cta ok" id="art-done-btn" onclick="_artDoneSave()">Envoyer à MA 17 SUD</button>');
 }
-async function _artUndo(k,id){await _artPatch(k,id,{artisan_fait:false,artisan_fait_date:null});}
+// Réduit la photo sur le téléphone (≈ 1600 px, JPEG) avant l'envoi
+function _artShrink(file){
+  return new Promise((res,rej)=>{
+    const img=new Image();const u=URL.createObjectURL(file);
+    img.onload=()=>{
+      const m=1600,r=Math.min(1,m/Math.max(img.width,img.height));
+      const cv=document.createElement('canvas');cv.width=Math.round(img.width*r);cv.height=Math.round(img.height*r);
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
+      cv.toBlob(b=>b?res(b):rej(new Error('photo illisible')),'image/jpeg',0.72);
+    };
+    img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('photo illisible'));};
+    img.src=u;
+  });
+}
+async function _artPhotoPick(inp){
+  const f=inp.files&&inp.files[0];if(!f)return;
+  try{
+    const b=await _artShrink(f);window._artF.blob=b;
+    const pv=document.getElementById('art-ph-prev');const ad=document.getElementById('art-ph-add');
+    if(window._artF.url)URL.revokeObjectURL(window._artF.url);
+    window._artF.url=URL.createObjectURL(b);
+    pv.innerHTML='<img src="'+window._artF.url+'"/><button onclick="_artPhotoDel()" aria-label="Retirer">✕</button>';pv.hidden=false;
+    ad.querySelector('span').textContent='Changer';
+  }catch(e){toast('⚠ '+e.message,'#FF3B30');}
+}
+function _artPhotoDel(){window._artF.blob=null;const pv=document.getElementById('art-ph-prev');pv.hidden=true;pv.innerHTML='';document.querySelector('#art-ph-add span').textContent='Ajouter une photo';}
+async function _artUploadPhoto(blob,name){
+  if(DEMO_MODE)return await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(blob);});
+  const path=name+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)+'.jpg';
+  const r=await fetch(SUPA_URL+'/storage/v1/object/photos/'+path,{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'image/jpeg','x-upsert':'true'},body:blob});
+  if(!r.ok)throw new Error('envoi de la photo impossible ('+r.status+')');
+  return SUPA_URL+'/storage/v1/object/public/photos/'+path;
+}
+async function _artDoneSave(){
+  const f=window._artF;if(!f)return;
+  const btn=document.getElementById('art-done-btn');
+  const note=(document.getElementById('art-done-note')?.value||'').trim();
+  let url=null;
+  if(f.blob){
+    if(btn){btn.disabled=true;btn.textContent='Envoi de la photo…';}
+    try{url=await _artUploadPhoto(f.blob,f.k+'-'+f.id);}
+    catch(e){if(btn){btn.disabled=false;btn.textContent='Envoyer à MA 17 SUD';}toast('⚠ '+e.message+'. Réessayez ou envoyez sans photo.','#FF3B30');return;}
+  }
+  _artCloseSheet();
+  const patch={artisan_fait:true,artisan_fait_date:new Date().toISOString(),artisan_bloque:null,artisan_bloque_date:null};
+  if(url)patch.artisan_photo=url;
+  if(note)patch.artisan_note=note;
+  if(await _artPatch(f.k,f.id,patch))_artToast('Signalé à MA 17 SUD ✓','Annuler',()=>_artUndo(f.k,f.id));
+}
+async function _artUndo(k,id){
+  const s=_artFind(k,id);const patch={artisan_fait:false,artisan_fait_date:null};
+  if(s&&s.artisan_photo!==undefined)patch.artisan_photo=null;
+  if(s&&s.artisan_note!==undefined)patch.artisan_note=null;
+  await _artPatch(k,id,patch);
+}
 function _artBlock(k,id){
   const s=_artFind(k,id);
   const R=[['🚪','Client absent'],['📦','Pièce manquante'],['🔒','Accès impossible'],['💬','Autre raison']];
@@ -5559,6 +5633,10 @@ async function loadAll(){
 function _artOfficeNotices(k,s){
   if(s.statut==='resolu')return '';
   let h='';
+  if(s.artisan_fait&&(s.artisan_photo||s.artisan_note)){
+    h+='<div class="art-proof">'+(s.artisan_photo?'<a href="'+_esc(s.artisan_photo)+'" target="_blank" onclick="event.stopPropagation()"><img src="'+_esc(s.artisan_photo)+'" alt="Photo de l\'artisan" loading="lazy"/></a>':'')
+      +(s.artisan_note?'<div class="nt">💬 '+_esc(s.artisan_note)+'</div>':'')+'</div>';
+  }
   if(s.artisan_bloque&&!s.artisan_fait){
     const d=s.artisan_bloque_date?new Date(s.artisan_bloque_date).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):'';
     h+='<div class="ds-notice" style="background:#FFECEC;color:#C4271D"><span style="flex:1">⛔ L\'artisan ne peut pas intervenir'+(d?' ('+d+')':'')+' : <b>'+_esc(s.artisan_bloque)+'</b></span>'
