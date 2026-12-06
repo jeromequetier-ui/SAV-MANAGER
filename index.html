@@ -2357,7 +2357,7 @@ function colibriGame(canvas,opt){
 // ══════════════════════════════════════════════
 function colibriUp(canvas,opt){
   opt=opt||{};
-  const W=600,H=800,R=17,PX=10,TR=34; // TR = largeur des troncs latéraux
+  const W=600,H=Math.max(800,Math.min(1400,Math.round(opt.h||800))),R=17,PX=10,TR=34; // TR = largeur des troncs latéraux
   const ctx=canvas.getContext('2d');canvas.width=W;canvas.height=H;
   const K=opt.key||'colibri_up';
   const ls={get:(k,d)=>{try{const v=localStorage.getItem(K+'_'+k);return v==null?d:JSON.parse(v);}catch(_){return d;}},set:(k,v)=>{try{localStorage.setItem(K+'_'+k,JSON.stringify(v));}catch(_){}}};
@@ -2595,7 +2595,7 @@ function colibriUp(canvas,opt){
         if(onRow!==r){onRow=r;snd('pose');if(r.frag&&r.crack<0){r.crack=0;}}}
     }
     if(y>maxY){maxY=y;const zi=zoneAt(maxY/PX);if(zi>zone){zone=zi;banner={t:ZONES[zi].e+' '+ZONES[zi].n+' · '+ZONES[zi].m+' m',l:130};snd('zone');}}
-    if(!started&&maxY>60)started=1;
+    if(!started&&maxY>260)started=1;
     if(started)camAuto+=Math.min(3.6,0.9+m*0.0042)*k;
     const follow=y-H*0.45;camY=Math.max(camY,camAuto,Math.min(follow,camY+20));if(camY<0)camY=0;
     while(nextRow<camY+H*1.6)addRow();rows=rows.filter(r=>r.y>camY-200&&!(r.fall>400));
