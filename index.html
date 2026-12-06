@@ -970,6 +970,7 @@ body.art2 #bottom-nav{display:flex!important;position:fixed;left:0;right:0;botto
 .ph-th{position:relative;border:none;padding:0;border-radius:10px;overflow:hidden;background:var(--bg);cursor:zoom-in;flex-shrink:0;width:64px;height:64px;}
 .ph-th img{width:100%;height:100%;object-fit:cover;display:block;}
 .ph-th.ed{cursor:default;}
+.ds-prog.ok{background:#E3F7EC;color:#1F9D55;padding:2px 7px;border-radius:8px;}
 .ph-del-w{position:relative;flex-shrink:0;}
 .ph-del-w .ph-x{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:none;background:rgba(0,0,0,.62);color:#fff;font-size:11px;line-height:22px;padding:0;cursor:pointer;z-index:1;}
 .ph-del-w .ph-ask{display:none;position:absolute;inset:0;border-radius:10px;background:rgba(28,28,30,.8);flex-direction:column;justify-content:center;gap:6px;padding:6px;z-index:2;}
@@ -1577,7 +1578,7 @@ function _artisanBulle(kind,item,cl){
   const dateTxt=dateRef?new Date(dateRef).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}):'';
   const borderCol=kind==='sav'?'#b91c1c':'#4c1d95';
   const titre=item.titre||'';
-  const desc=kind==='sav'?(item.notes||''):(item.description||'');
+  const desc=_tkBody(titre,kind==='sav'?(item.notes||''):(item.description||''));
   const fait=item.artisan_fait;
   const faitDate=item.artisan_fait_date?new Date(item.artisan_fait_date).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}):'';
   let h='<div style="background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:11px 13px;margin-bottom:10px;border-left:4px solid '+borderCol+'">';
@@ -1687,8 +1688,8 @@ function _artItems(){
   const seen=window._art.seen||'';
   const out=[];
   const strip=t=>(t||'').split(/\r?\n/).map(x=>x.replace(/^\s*✓\s?/,'').trim()).filter(Boolean).join('\n');
-  savList.filter(s=>s.artisan_id===a.id&&s.statut!=='resolu').forEach(s=>out.push({kind:'sav',it:s,desc:strip(s.notes),created:s.created_at||s.date_signalement}));
-  (suivisList||[]).filter(s=>s.artisan_id===a.id&&s.statut!=='resolu').forEach(s=>out.push({kind:'suivi',it:s,desc:strip(s.description),created:s.created_at}));
+  savList.filter(s=>s.artisan_id===a.id&&s.statut!=='resolu').forEach(s=>out.push({kind:'sav',it:s,desc:strip(_tkBody(s.titre,s.notes)),created:s.created_at||s.date_signalement}));
+  (suivisList||[]).filter(s=>s.artisan_id===a.id&&s.statut!=='resolu').forEach(s=>out.push({kind:'suivi',it:s,desc:strip(_tkBody(s.titre,s.description)),created:s.created_at}));
   out.forEach(o=>{
     o.cl=clients.find(c=>c.id===o.it.client_id)||null;
     o.isNew=!!(seen&&o.created&&o.created>seen);
@@ -2881,7 +2882,7 @@ function _plPickSav(sid){
   _plSync();const s=savList.find(x=>x.id===sid);const d=window._plEdit.draft;
   if(!s)return;
   d.sav_id=sid;d.client_id=s.client_id||d.client_id;d.type='sav';
-  d.text=[s.titre||'',s.notes||''].filter(Boolean).join('\n');
+  d.text=_tkTodoText(s.titre,s.notes);
   window._plKeepScroll=true;_renderPlanningView();
 }
 function _plSavCands(q){
@@ -2964,7 +2965,7 @@ async function _plSave(){
   if(d.type==='sav'){
     const sv=d.sav_id?savList.find(x=>x.id===d.sav_id):null;
     if(!sv){toast('Choisis un SAV dans la liste','#FF3B30');const q=document.getElementById('pf-savq');if(q)q.focus();return;}
-    d.text=[sv.titre||'SAV',sv.notes||''].filter(Boolean).join('\n');d.client_id=sv.client_id||d.client_id;
+    d.text=_tkTodoText(sv.titre||'SAV',sv.notes);d.client_id=sv.client_id||d.client_id;
   }
   const lines=(d.text||'').split(/\r?\n/);const i0=lines.findIndex(l=>l.trim());
   const titre=i0<0?'':lines[i0].trim().replace(/^[*\-•]\s*/,'');
@@ -7351,11 +7352,10 @@ function renderOneSav(s,client){
   if(!isOpen){
     return '<div class="ds-item" data-sid="'+sid+'" onclick="toggleSavOpen(this.dataset.sid)">'
       +'<span class="ds-dot" style="background:'+dotColor+'"></span>'
-      +'<span class="ti">'+_esc(s.titre)+'</span>'
+      +(()=>{const hd=_tkHead(_savLignes(s),s.titre);return '<span class="ti">'+_esc(hd.t)+'</span>'+_tkPill(hd);})()
       +(_phList(s).length?'<span class="ph-cnt">📷 '+_phList(s).length+'</span>':'')
       +(s.artisan_fait&&s.statut!=='resolu'?'<span title="Artisan a signalé : fait" style="font-size:12px">✅</span>':'')
       +(s.artisan_bloque&&!s.artisan_fait&&s.statut!=='resolu'?'<span title="Artisan : '+_esc(s.artisan_bloque)+'" style="font-size:12px">⛔</span>':'')
-      +(()=>{const k=_savLignes(s);const n=k.filter(x=>x.done).length;return (k.length&&n)?'<span class="ds-prog">'+n+'/'+k.length+'</span>':'';})()
       +'<span class="sub">'+artLabel+'</span>'
       +'<span class="status '+stCls+'">'+stLabel+'</span>'
       +'<span class="ds-chev">›</span>'
@@ -7375,7 +7375,7 @@ function renderOneSav(s,client){
     +'%0ATéléphones :%0A'+tels+'%0A'
     +'━━━━━━━━━━━━━━━━━━━━%0A'
     +'Intervention à réaliser :%0A'
-    +encodeURIComponent(s.titre)+(_savLignes(s).some(x=>!x.done)?'%0A'+encodeURIComponent(_savLignes(s).filter(x=>!x.done).map(x=>'- '+x.txt).join('\n')):'')+'%0A'
+    +encodeURIComponent((_savLignes(s).some(x=>!x.done)?_savLignes(s).filter(x=>!x.done):_savLignes(s)).map(x=>'- '+x.txt).join('\n'))+'%0A'
     +'━━━━━━━━━━━━━━━━━━━━%0A'
     +(_phLinks(s).length?'%0APhotos :%0A'+_phLinks(s).map(encodeURIComponent).join('%0A')+'%0A':'')
     +'%0AMerci de confirmer votre disponibilité.%0A%0ACordialement';
@@ -7395,7 +7395,7 @@ function renderOneSav(s,client){
   // En-tête cliquable (referme)
   html+='<div class="ds-open-head" data-sid="'+sid+'" onclick="toggleSavOpen(this.dataset.sid)">'
     +'<span class="ds-dot" style="background:'+dotColor+'"></span>'
-    +'<span class="ti">'+(flatView&&client?'<span style="font-weight:500;color:var(--grey)">'+_esc(client.nom.split(' ')[0])+' · </span>':'')+_esc(s.titre)+'</span>'
+    +'<span class="ti">'+(flatView&&client?'<span style="font-weight:500;color:var(--grey)">'+_esc(client.nom.split(' ')[0])+' · </span>':'')+_tkCount(_savLignes(s))+'</span>'
     +'<span class="status '+stCls+'">'+stLabel+'</span>'
     +'<span class="ds-chev" style="transform:rotate(90deg)">›</span>'
   +'</div>';
@@ -8020,11 +8020,10 @@ function _suiviRow(s,flat){
     const dCourt=s.created_at?new Date(s.created_at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):'';
     return '<div class="ds-item" data-sid="'+s.id+'" onclick="toggleSuiviOpen(this.dataset.sid)">'
       +'<span class="ds-dot" style="background:'+st.dot+'"></span>'
-      +'<span class="ti">'+(flat?'<b>'+(cl?.nom||'—').split(' ')[0]+'</b> · ':'')+(s.titre||artLabel)+'</span>'
+      +(()=>{const hd=_tkHead(_suiviLignes(s),s.titre||artLabel);return '<span class="ti">'+(flat?'<b>'+_esc((cl?.nom||'—').split(' ')[0])+'</b> · ':'')+_esc(hd.t)+'</span>'+_tkPill(hd);})()
       +(_phList(s).length?'<span class="ph-cnt">📷 '+_phList(s).length+'</span>':'')
       +(s.artisan_fait&&s.statut!=='resolu'?'<span title="Artisan a signalé : fait" style="font-size:12px">✅</span>':'')
       +(s.artisan_bloque&&!s.artisan_fait&&s.statut!=='resolu'?'<span title="Artisan : '+_esc(s.artisan_bloque)+'" style="font-size:12px">⛔</span>':'')
-      +(()=>{const k=_suiviLignes(s);const n=k.filter(x=>x.done).length;return (k.length&&n)?'<span class="ds-prog">'+n+'/'+k.length+'</span>':'';})()
       +'<span class="sub">'+(flat?dCourt:artLabel)+'</span>'
       +'<span class="status '+st.cls+'">'+st.l+'</span>'
       +'<span class="ds-chev">›</span>'
@@ -8043,8 +8042,7 @@ function _suiviRow(s,flat){
     'Adresse : '+(cl?.adresse||''),
     '',
     'Détails :',
-    (s.titre||''),
-    _suiviLignes(s).filter(x=>!x.done).map(x=>'- '+x.txt).join('\r\n'),
+    (_suiviLignes(s).some(x=>!x.done)?_suiviLignes(s).filter(x=>!x.done):_suiviLignes(s)).map(x=>'- '+x.txt).join('\r\n'),
     '',
     ...(_phLinks(s).length?['Photos :',..._phLinks(s),'']:[]),
     'Merci d\'intervenir dans les meilleurs délais.',
@@ -8059,10 +8057,9 @@ function _suiviRow(s,flat){
   const cpCommune=_cpCommune(cl?.adresse||'');
   const smsLines=[
     'Bonjour,',
-    'Merci d\'intervenir sur le chantier '+(cl?.nom||'')+(cpCommune?' '+cpCommune:'')+'.',
-    'Objet : '+(s.titre||'')+'.'
+    'Merci d\'intervenir sur le chantier '+(cl?.nom||'')+(cpCommune?' '+cpCommune:'')+'.'
   ];
-  const detLines=_suiviLignes(s).filter(x=>!x.done).map(x=>x.txt);
+  const detLines=(_suiviLignes(s).some(x=>!x.done)?_suiviLignes(s).filter(x=>!x.done):_suiviLignes(s)).map(x=>x.txt);
   if(detLines.length){
     smsLines.push('Detail :','');
     detLines.forEach(l=>smsLines.push('* '+l));
@@ -8079,7 +8076,7 @@ function _suiviRow(s,flat){
   let html='<div class="ds-open" style="--acc:'+st.dot+'">';
   html+='<div class="ds-open-head" data-sid="'+s.id+'" onclick="toggleSuiviOpen(this.dataset.sid)">'
     +'<span class="ds-dot" style="background:'+st.dot+'"></span>'
-    +'<span class="ti">'+(flat&&cl?'<span style="font-weight:500;color:var(--grey)">'+cl.nom.split(' ')[0]+' · </span>':'')+(s.titre||artLabel)+'</span>'
+    +'<span class="ti">'+(flat&&cl?'<span style="font-weight:500;color:var(--grey)">'+cl.nom.split(' ')[0]+' · </span>':'')+_tkCount(_suiviLignes(s))+'</span>'
     +'<span class="status '+st.cls+'">'+st.l+'</span>'
     +'<span class="ds-chev" style="transform:rotate(90deg)">›</span>'
   +'</div>';
@@ -8133,15 +8130,10 @@ function _suiviRow(s,flat){
 }
 
 // ═══ CHECKLIST : chaque ligne du détail peut être cochée (marque « ✓ » en début de ligne) ═══
-function _suiviLignes(s){
-  return (s.description||'').split(/\r?\n/).map((l,i)=>({i:i,raw:l})).filter(x=>x.raw.trim()).map(x=>{
-    const done=/^\s*✓/.test(x.raw);
-    return {i:x.i,done:done,txt:x.raw.replace(/^\s*✓\s?/,'').replace(/^\s*[*\-•]\s*/,'').trim()};
-  });
-}
+function _suiviLignes(s){return _tkList(s.titre,s.description);}
 async function _suiviToggleLine(sid,i){
   const s=suivisList.find(x=>x.id===sid);if(!s)return;
-  const lines=(s.description||'').split(/\r?\n/);
+  const lines=_tkRaw(s.titre,s.description);
   if(lines[i]==null)return;
   lines[i]=/^\s*✓/.test(lines[i])?lines[i].replace(/^\s*✓\s?/,''):'✓ '+lines[i];
   const description=lines.join('\n');
@@ -8416,7 +8408,7 @@ function _suiviFormHtml(){
     const opts=[...clients].filter(c=>c.statut==='en_cours').sort((a,b)=>a.nom.localeCompare(b.nom)).map(c=>'<option value="'+c.id+'"'+(d.client_id===c.id?' selected':'')+'>'+_esc(c.nom)+'</option>').join('');
     h+='<select id="sf-client" class="ds-in" onchange="_suiviFormClient(this.value)"><option value="">Choisir un chantier en cours…</option>'+opts+'</select>';
   }
-  h+='<textarea id="sf-text" class="ds-in ds-in-note" rows="2" placeholder="Titre sur la 1re ligne, détail en dessous" oninput="window._suiviEdit.draft.text=this.value;_suiviGrow(this)" onkeydown="_suiviFormKey(event)">'+_esc(d.text)+'</textarea>';
+  h+='<textarea id="sf-text" class="ds-in ds-in-note" rows="2" placeholder="Ce qu\'il y a à faire, une ligne par tâche" oninput="window._suiviEdit.draft.text=this.value;_suiviGrow(this)" onkeydown="_suiviFormKey(event)">'+_esc(d.text)+'</textarea>';
   h+=_phFormHtml('suivi');
   h+='<div class="ds-form-row">'
     +'<div class="seg" id="sf-seg"><button type="button" data-t="interne" class="'+(d.type==='interne'?'on':'')+'" onclick="_suiviFormType(\'interne\')"><i class="colibri"></i>Interne</button><button type="button" data-t="artisan" class="'+(d.type==='artisan'?'on':'')+'" onclick="_suiviFormType(\'artisan\')"><i class="sg sg-artisan"></i>Artisan</button></div>'
@@ -8469,15 +8461,15 @@ function openNewSuivi(){_suiviStartEdit({mode:'new',cid:null,draft:{client_id:''
 function openEditSuivi(sid){
   const s=suivisList.find(x=>x.id===sid);if(!s)return;
   window._suiviOpen=sid;
-  _suiviStartEdit({mode:'edit',sid:sid,draft:{client_id:s.client_id,text:[s.titre||'',s.description||''].filter(Boolean).join('\n'),type:(s.type_suivi==='interne'||!s.artisan_id)?'interne':'artisan',artisan_id:s.artisan_id||'',photos:_phList(s)}});
+  _suiviStartEdit({mode:'edit',sid:sid,draft:{client_id:s.client_id,text:_tkRaw(s.titre,s.description).join('\n').trim(),type:(s.type_suivi==='interne'||!s.artisan_id)?'interne':'artisan',artisan_id:s.artisan_id||'',photos:_phList(s)}});
 }
 async function _suiviFormSave(){
   const e=window._suiviEdit;if(!e||e.saving)return;const d=e.draft;
   // Champ unique : 1re ligne non vide = libellé, le reste = détail
   const _lines=(d.text||'').split(/\r?\n/);
   const _i=_lines.findIndex(l=>l.trim());
-  const titre=_i<0?'':_lines[_i].trim().replace(/^[*\-•]\s*/,'');
-  const _desc=_i<0?'':_lines.slice(_i+1).join('\n').trim();
+  const titre=_i<0?'':_tkStrip(_lines[_i]);
+  const _desc=_i<0?'':_lines.slice(_i).join('\n').trim();
   const foc=id=>{const el=document.getElementById(id);if(el)el.focus();};
   if(!d.client_id){toast('Choisis un chantier','#FF3B30');foc('sf-client');return;}
   if(!titre){toast('Écris ce qu\'il y a à faire','#FF3B30');foc('sf-text');return;}
@@ -9404,7 +9396,7 @@ function _phFormDel(k,j){
 function _ourPhotosHtml(k,s){
   const ph=_phList(s);
   if(!ph.length&&s.statut==='resolu')return '';
-  let h='<div class="ph-ours" onclick="event.stopPropagation()"><div class="ph-t">📷 Nos photos'+(ph.length?'':' <span>pour montrer le problème à l\'artisan</span>')+'</div><div class="ph-row">'+ph.map((u,j)=>'<div class="ph-del-w" data-j="'+j+'">'+_phThumbs([u],72).replace('data-u="'+encodeURIComponent(JSON.stringify([u]))+'" data-i="0"','data-u="'+encodeURIComponent(JSON.stringify(ph))+'" data-i="'+j+'" data-d="'+_esc(k+'|'+s.id)+'"')
+  let h='<div class="ph-ours" onclick="event.stopPropagation()"><div class="ph-row">'+ph.map((u,j)=>'<div class="ph-del-w" data-j="'+j+'">'+_phThumbs([u],72).replace('data-u="'+encodeURIComponent(JSON.stringify([u]))+'" data-i="0"','data-u="'+encodeURIComponent(JSON.stringify(ph))+'" data-i="'+j+'" data-d="'+_esc(k+'|'+s.id)+'"')
       +'<button type="button" class="ph-x" aria-label="Supprimer la photo" onclick="event.stopPropagation();this.parentNode.classList.add(\'ask\')">✕</button>'
       +'<div class="ph-ask"><span>Supprimer&nbsp;?</span><div><button type="button" class="ok" data-k="'+k+'" data-id="'+_esc(String(s.id))+'" data-u="'+_esc(u)+'" onclick="event.stopPropagation();this.disabled=true;_phDelete(this.dataset.k,this.dataset.id,this.dataset.u)">Oui</button><button type="button" class="no" onclick="event.stopPropagation();this.closest(\'.ph-del-w\').classList.remove(\'ask\')">Non</button></div></div></div>').join('');
   if(ph.length<PH_MAX)h+='<label class="ph-add" style="width:72px;height:72px" id="ph-add-'+s.id+'"><input type="file" accept="image/*" multiple hidden data-k="'+k+'" data-id="'+s.id+'" onchange="_phAddDirect(this.dataset.k,this.dataset.id,this)"/><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Ajouter</span></label>';
@@ -9423,12 +9415,33 @@ async function _phAddDirect(k,id,inp){
   if(k==='sav')_savRerender();else _suiviRerenderKeepScroll();
 }
 
-function _savLignes(s){
-  return (s.notes||'').split(/\r?\n/).map((l,i)=>({i:i,raw:l})).filter(x=>x.raw.trim()).map(x=>{
-    const done=/^\s*✓/.test(x.raw);
-    return {i:x.i,done:done,txt:x.raw.replace(/^\s*✓\s?/,'').replace(/^\s*[*\-•]\s*/,'').trim()};
-  });
+// ── Tâches sans titre : chaque ligne = une tâche (le « titre » = 1re ligne, gardé pour les mails / le planning)
+function _tkStrip(l){return String(l||'').replace(/^\s*✓\s?/,'').replace(/^\s*[*\-•]\s*/,'').trim();}
+function _tkRaw(titre,body){
+  const L=String(body||'').split(/\r?\n/);const f=L.find(l=>l.trim());const t=_tkStrip(titre);
+  if(t&&(!f||_tkStrip(f)!==t))L.unshift(titre);
+  return L;
 }
+function _tkList(titre,body){
+  return _tkRaw(titre,body).map((l,i)=>({i:i,raw:l})).filter(x=>x.raw.trim()).map(x=>({i:x.i,done:/^\s*✓/.test(x.raw),txt:_tkStrip(x.raw)}));
+}
+// Vue artisan : le détail sous la 1re ligne, sans la répéter
+function _tkBody(titre,body){
+  const L=String(body||'').split(/\r?\n/);const k=L.findIndex(l=>l.trim());
+  if(k>=0&&_tkStrip(L[k])===_tkStrip(titre))L.splice(k,1);
+  return L.join('\n');
+}
+// Ligne fermée : 1re tâche pas faite + nombre d'autres
+function _tkHead(ck,fallback){
+  if(!ck.length)return {t:fallback||'—',n:0};
+  const todo=ck.filter(x=>!x.done);
+  if(!todo.length)return {t:ck[0].txt,n:0,all:true};
+  return {t:todo[0].txt,n:todo.length-1};
+}
+function _tkPill(hd){return hd.all?'<span class="ds-prog ok">✓ fait</span>':(hd.n>0?'<span class="ds-prog">+'+hd.n+'</span>':'');}
+function _tkTodoText(titre,body){const ck=_tkList(titre,body);const t=ck.filter(x=>!x.done);return (t.length?t:ck).map(x=>x.txt).join('\n');}
+function _tkCount(ck){const r=ck.filter(x=>!x.done).length;return !ck.length?'—':(r===0?'Tout est fait':(r===1?'1 chose à faire':r+' choses à faire'));}
+function _savLignes(s){return _tkList(s.titre,s.notes);}
 function _savRerender(){
   const c1=document.getElementById('sav-list-container');const sp=c1?c1.scrollTop:0;
   applyAllSavFilters(document.getElementById('sav-search')?.value||'');
@@ -9436,7 +9449,7 @@ function _savRerender(){
 }
 async function _savToggleLine(sid,i){
   const s=savList.find(x=>x.id===sid);if(!s)return;
-  const lines=(s.notes||'').split(/\r?\n/);
+  const lines=_tkRaw(s.titre,s.notes);
   if(lines[i]==null)return;
   lines[i]=/^\s*✓/.test(lines[i])?lines[i].replace(/^\s*✓\s?/,''):'✓ '+lines[i];
   const notes=lines.join('\n');
@@ -9460,7 +9473,7 @@ function _savFormHtml(){
     if(cl)h+='<div class="ds-pick"><span class="n">🏡 '+_esc(cl.nom)+'</span><button type="button" onclick="_savFormPick(\'\')">Changer</button></div>';
     else h+='<div style="position:relative"><input id="vf-client-q" class="ds-in" type="text" autocomplete="off" placeholder="Rechercher un chantier…" oninput="_savFormSearch(this.value)" onkeydown="if(event.key===\'Escape\')_savFormCancel()"/><div id="vf-client-res" class="ds-res"></div></div>';
   }
-  h+='<textarea id="vf-text" class="ds-in ds-in-note" rows="2" placeholder="Problème sur la 1re ligne, détail en dessous" oninput="window._savEdit.draft.text=this.value;_suiviGrow(this)" onkeydown="_savFormKey(event)">'+_esc(d.text)+'</textarea>';
+  h+='<textarea id="vf-text" class="ds-in ds-in-note" rows="2" placeholder="Ce qu\'il y a à faire, une ligne par tâche" oninput="window._savEdit.draft.text=this.value;_suiviGrow(this)" onkeydown="_savFormKey(event)">'+_esc(d.text)+'</textarea>';
   h+='<div class="ds-form-row">'
     +'<div class="seg" id="vf-seg" style="flex:0 0 330px">'
       +['interne|<i class="colibri"></i>Interne','artisan|<i class="sg sg-artisan"></i>Artisan','fournisseur|<i class="sg sg-fourn"></i>Fournisseur'].map(x=>{const k=x.split('|');return '<button type="button" data-t="'+k[0]+'" class="'+(d.type===k[0]?'on':'')+'" onclick="_savFormType(\''+k[0]+'\')">'+k[1]+'</button>';}).join('')
@@ -9517,15 +9530,15 @@ function openSavNewInline(){_savStartEdit({mode:'new',cid:null,draft:{client_id:
 function openSavEditInline(sid){
   const s=savList.find(x=>x.id===sid);if(!s)return;
   window._savOpen=sid;
-  _savStartEdit({mode:'edit',sid:sid,draft:{client_id:s.client_id,text:[s.titre||'',s.notes||''].filter(Boolean).join('\n'),type:s.type_sav||(s.artisan_id?'artisan':'interne'),artisan_id:s.artisan_id||'',date:(s.date_signalement||today()).slice(0,10),photos:_phList(s)}});
+  _savStartEdit({mode:'edit',sid:sid,draft:{client_id:s.client_id,text:_tkRaw(s.titre,s.notes).join('\n').trim(),type:s.type_sav||(s.artisan_id?'artisan':'interne'),artisan_id:s.artisan_id||'',date:(s.date_signalement||today()).slice(0,10),photos:_phList(s)}});
 }
 async function _savFormSave(){
   const e=window._savEdit;if(!e||e.saving)return;
   _savFormSync();const d=e.draft;
   const lines=(d.text||'').split(/\r?\n/);
   const i0=lines.findIndex(l=>l.trim());
-  const titre=i0<0?'':lines[i0].trim().replace(/^[*\-•]\s*/,'');
-  const notes=i0<0?'':lines.slice(i0+1).join('\n').trim();
+  const titre=i0<0?'':_tkStrip(lines[i0]);
+  const notes=i0<0?'':lines.slice(i0).join('\n').trim();
   const foc=id=>{const el=document.getElementById(id);if(el)el.focus();};
   if(!d.client_id){toast('Choisis un chantier','#FF3B30');foc('vf-client-q');return;}
   if(!titre){toast('Décris le problème','#FF3B30');foc('vf-text');return;}
