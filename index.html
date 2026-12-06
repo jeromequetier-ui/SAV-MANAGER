@@ -5631,12 +5631,13 @@ async function loadAll(){
   }
 }
 function _artOfficeNotices(k,s){
-  if(s.statut==='resolu')return '';
   let h='';
-  if(s.artisan_fait&&(s.artisan_photo||s.artisan_note)){
+  // Photo et mot de l'artisan : visibles aussi après la clôture (preuve du travail)
+  if(s.artisan_photo||s.artisan_note){
     h+='<div class="art-proof">'+(s.artisan_photo?'<a href="'+_esc(s.artisan_photo)+'" target="_blank" onclick="event.stopPropagation()"><img src="'+_esc(s.artisan_photo)+'" alt="Photo de l\'artisan" loading="lazy"/></a>':'')
       +(s.artisan_note?'<div class="nt">💬 '+_esc(s.artisan_note)+'</div>':'')+'</div>';
   }
+  if(s.statut==='resolu')return h;
   if(s.artisan_bloque&&!s.artisan_fait){
     const d=s.artisan_bloque_date?new Date(s.artisan_bloque_date).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):'';
     h+='<div class="ds-notice" style="background:#FFECEC;color:#C4271D"><span style="flex:1">⛔ L\'artisan ne peut pas intervenir'+(d?' ('+d+')':'')+' : <b>'+_esc(s.artisan_bloque)+'</b></span>'
@@ -6770,7 +6771,7 @@ function renderOneSav(s,client){
   }
   html+=_artOfficeNotices('sav',s);
   // Signalement artisan "fait" → validation
-  if(s.artisan_fait){
+  if(s.artisan_fait&&s.statut!=='resolu'){
     const fd=s.artisan_fait_date?new Date(s.artisan_fait_date).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'';
     html+='<div class="ds-notice"><span style="flex:1">✅ L\'artisan a signalé avoir terminé le '+fd+'</span>'
       +'<button class="ds-act ok" data-sid="'+sid+'" data-cid="'+cid+'" onclick="event.stopPropagation();chgStatut(this.dataset.sid,\'resolu\',this.dataset.cid)">Valider et clôturer</button></div>';
@@ -7426,7 +7427,7 @@ function _suiviRow(s,flat){
   }
   html+=_artOfficeNotices('suivi',s);
   // Signalement artisan "fait" → validation
-  if(s.artisan_fait){
+  if(s.artisan_fait&&s.statut!=='resolu'){
     const fd=s.artisan_fait_date?new Date(s.artisan_fait_date).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'';
     html+='<div class="ds-notice">'
       +'<span style="flex:1">✅ L\'artisan a signalé avoir terminé le '+fd+'</span>'
